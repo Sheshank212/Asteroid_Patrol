@@ -1,0 +1,629 @@
+================================================================================
+               ASTEROID PATROL - TECHNICAL DOCUMENTATION
+================================================================================
+
+Project: Asteroid Patrol - 3D Space Survival Game
+Authors: Sheshank, Prajuvin, Balaji
+Course: COSC3406 - Advanced Game Design and Development
+Professor: Rosa Azami
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1. Overview
+2. Architecture: Scene Graph System
+3. Laser System - Connection to Environment
+4. Missile System - Connection to Environment
+5. Movement System - Connection to Environment
+6. Asteroid Textures and Rendering
+7. Collision Detection
+8. Game Loop and Update Cycle
+
+================================================================================
+1. OVERVIEW
+================================================================================
+
+Asteroid Patrol is a 3D space survival game built using OpenGL, GLEW, GLFW,
+and GLM. The game features physics-based movement, dual camera modes,
+laser/missile weapons, collision detection, and a hierarchical scene graph.
+
+Core Technologies:
+- OpenGL 1.3+ (GLSL shaders)
+- C++ with object-oriented design
+- GLM for mathematics (vectors, quaternions, matrices)
+- Scene graph pattern for object hierarchy
+
+================================================================================
+2. ARCHITECTURE: SCENE GRAPH SYSTEM
+================================================================================
+
+The entire game world is organized as a HIERARCHICAL SCENE GRAPH, with
+SceneNode as the base class. This is the KEY to understanding how all game
+objects connect to the environment.
+
+SceneNode Class (include/scene_node.h):
+----------------------------------------
+- Base class for ALL game objects (Ship, Laser, Missile, Asteroid, Camera)
+- Contains transformation data:
+  * position (glm::vec3) - 3D world position
+  * orientation (glm::quat) - rotation as quaternion
+  * scale (glm::vec3) - size scaling
+- Contains hierarchy:
+  * parent (SceneNode*) - parent node
+  * children (vector<SceneNode*>) - child nodes
+- Contains rendering:
+  * model (Model*) - 3D geometry
+  * color (glm::vec3) - object color
+  * visible (bool) - visibility flag
+
+World Transform Calculation (scene_node.cpp:22-32):
+---------------------------------------------------
+GetWorldTransform() calculates the final world position by:
+1. Creating local transformation matrix (T * R * S)
+2. If node has parent, multiply parent's world transform
+3. This creates a CHAIN of transformations up to root
+
+This means:
+- Child objects inherit parent transformations
+- Ship children (engines, wings, nose) move with ship
+- All objects are part of a unified coordinate system
+
+================================================================================
+3. LASER SYSTEM - CONNECTION TO ENVIRONMENT
+================================================================================
+
+CLASS HIERARCHY:
+----------------
+Laser inherits from SceneNode
+  -> Laser IS-A SceneNode
+  -> Laser is part of the scene graph
+  -> Laser connects to environment through parent/child relationships
+
+FILE LOCATIONS:
+--------------
+Header: include/laser.h (lines 1-21)
+Implementation: src/laser.cpp (lines 1-46)
+
+KEY PROPERTIES (laser.h:9-12):
+------------------------------
+- speed: 50.0f units per second
+- lifetime: tracks how long laser has been active
+- max_lifetime: 3.0f seconds (laser disappears after)
+- active: bool flag indicating if laser is currently flying
+
+CREATION AND FIRING (main.cpp:252-269):
+---------------------------------------
+When player presses SPACE:
+1. Game searches for inactive laser in g_lasers pool
+2. If none found, creates NEW laser:
+   - new Laser() - allocates laser object
+   - CreateCube(1.0f, red) - creates red cube geometry
+   - g_root->AddChild(laser) - ADDS TO SCENE GRAPH
+3. Calculates fire position:
+   fire_pos = ship_position + ship_forward * 2.0
+4. Calls laser->Fire(fire_pos, ship_orientation)
+
+Fire() Method (laser.cpp:12-18):
+--------------------------------
+Sets initial conditions:
+- position = start_pos (in front of ship)
+- orientation = start_orientation (same as ship)
+- active = true (laser is now flying)
+- lifetime = 0.0 (reset timer)
+- visible = true (laser appears in scene)
+
+Update() Method (laser.cpp:20-36):
+----------------------------------
+Called every frame with delta_time:
+
+1. CHECK ACTIVE STATUS:
+   if (!active) return;
+   - Inactive lasers don't update
+
+2. UPDATE LIFETIME:
+   lifetime += delta_time;
+   if (lifetime >= max_lifetime) {
+       active = false;
+       visible = false;
+       return;
+   }
+   - Laser "dies" after 3 seconds
+
+3. CALCULATE MOVEMENT:
+   orientation_mat = mat4_cast(orientation)
+   forward = extract forward vector from orientation matrix
+   position += forward * speed * delta_time
+
+   Forward vector is (0, 0, -1) in local space
+   Transformed by orientation to get world space direction
+   Position updates by speed (50 units/s) * time
+
+4. CALL BASE UPDATE:
+   SceneNode::Update(delta_time)
+   - Updates all child nodes (none for laser)
+
+CONNECTION TO ENVIRONMENT:
+--------------------------
+1. SCENE GRAPH: Laser is child of root node
+   - Rendered during g_root->Draw()
+   - Transform calculated via GetWorldTransform()
+
+2. COLLISION SYSTEM: Laser provides ray data
+   - GetRayStart() returns current position
+   - GetRayDirection() returns forward vector
+   - Main loop checks intersection with asteroids
+
+3. GAME LOOP INTEGRATION (main.cpp:327-345):
+   for each active laser:
+       laser->Update(delta_time)  // Move laser
+       for each visible asteroid:
+           if asteroid->CheckRayIntersection(laser->GetRayStart(),
+                                            laser->GetRayDirection()):
+               - Mark asteroid as hit
+               - Deactivate laser
+               - Add score
+               - Spawn explosion particles
+
+RENDERING:
+----------
+Laser geometry: Red cube scaled to (0.2, 0.2, 5.0)
+- Long thin beam appearance
+- Rendered with lighting (ambient + diffuse)
+- Color: (1.0, 0.0, 0.0) - pure red
+
+================================================================================
+4. MISSILE SYSTEM - CONNECTION TO ENVIRONMENT
+================================================================================
+
+CLASS HIERARCHY:
+----------------
+Missile inherits from SceneNode
+  -> Missile IS-A SceneNode
+  -> Missile is part of the scene graph
+  -> Nearly identical to Laser but with different properties
+
+FILE LOCATIONS:
+--------------
+Header: include/missile.h (lines 1-21)
+Implementation: src/missile.cpp (lines 1-50)
+
+KEY PROPERTIES (missile.h:9-12):
+--------------------------------
+- speed: 30.0f units per second (SLOWER than laser)
+- lifetime: tracks how long missile has been active
+- max_lifetime: 5.0f seconds (LONGER than laser)
+- active: bool flag indicating if missile is currently flying
+
+DIFFERENCES FROM LASER:
+-----------------------
+1. SPEED: 30 vs 50 (40% slower)
+2. LIFETIME: 5s vs 3s (66% longer range due to longer life)
+3. GEOMETRY: Yellow cylinder vs red cube
+4. VISUAL EFFECT: Rotates while flying
+5. SCORE: 150 points vs 100 points
+
+CREATION AND FIRING (main.cpp:272-289):
+---------------------------------------
+When player presses M:
+1. Search for inactive missile in g_missiles pool
+2. If none found, create NEW missile:
+   - new Missile()
+   - CreateCylinder(0.5, 1.0, 8, yellow) - yellow cylinder
+   - g_root->AddChild(missile) - ADDS TO SCENE GRAPH
+3. Calculate fire position (same as laser)
+4. Call missile->Fire(fire_pos, ship_orientation)
+
+Update() Method (missile.cpp:21-41):
+------------------------------------
+Similar to laser BUT with additional rotation:
+
+1-3. Same as laser (check active, update lifetime, move forward)
+
+4. ROTATION EFFECT (unique to missile):
+   rotation = angleAxis(delta_time * 5.0, z_axis)
+   orientation = orientation * rotation
+
+   Missile spins around its forward axis at 5 rad/s
+   Creates visual "spinning missile" effect
+
+5. Call base update
+
+CONNECTION TO ENVIRONMENT:
+--------------------------
+Same as Laser:
+1. SCENE GRAPH: Child of root
+2. COLLISION SYSTEM: Ray intersection
+3. GAME LOOP: Updated in main loop (main.cpp:348-365)
+
+Key difference in collision:
+- Worth 150 points (50% more than laser)
+- Same explosion effect but different color
+
+RENDERING:
+----------
+Missile geometry: Yellow cylinder (radius 0.5, height 1.0)
+- Scaled to (0.3, 0.3, 1.0)
+- Color: (1.0, 1.0, 0.0) - yellow
+- Rotates continuously while flying
+
+================================================================================
+5. MOVEMENT SYSTEM - CONNECTION TO ENVIRONMENT
+================================================================================
+
+CLASS HIERARCHY:
+----------------
+Ship inherits from SceneNode
+  -> Ship IS-A SceneNode
+  -> Ship is ROOT of player hierarchy (camera, ship parts are children)
+
+FILE LOCATIONS:
+--------------
+Header: include/ship.h (lines 1-24)
+Implementation: src/ship.cpp (lines 1-68)
+
+PHYSICS-BASED MOVEMENT:
+-----------------------
+Ship uses realistic physics simulation with:
+- velocity (current speed vector)
+- acceleration (rate of velocity change)
+- max_speed (15 units/second)
+- acceleration_rate (8 units/s²)
+- deceleration_rate (5 units/s²)
+
+MOVEMENT FLAGS (ship.h:14-17):
+------------------------------
+Boolean flags set by keyboard input:
+- moving_forward (W key)
+- moving_backward (S key)
+- moving_left (A key)
+- moving_right (D key)
+
+INPUT HANDLING (main.cpp:246-249):
+----------------------------------
+KeyCallback sets movement flags:
+if (key == GLFW_KEY_W) ship->moving_forward = (action != RELEASE)
+- Press W: flag = true
+- Release W: flag = false
+
+SHIP ROTATION (main.cpp:292-307):
+---------------------------------
+Arrow keys rotate ship using quaternions:
+- UP: Pitch up (rotate around X axis)
+- DOWN: Pitch down
+- LEFT: Yaw left (rotate around Y axis)
+- RIGHT: Yaw right
+
+Rotation applied directly to ship->orientation quaternion
+
+Update() Method - CORE PHYSICS (ship.cpp:16-62):
+------------------------------------------------
+
+1. CALCULATE DESIRED VELOCITY (lines 17-28):
+   Get ship's local axes from orientation quaternion:
+   - forward = orientation * (0, 0, -1)
+   - right = orientation * (1, 0, 0)
+
+   Build desired velocity based on input:
+   if moving_forward: desired += forward * max_speed
+   if moving_backward: desired -= forward * max_speed * 0.5
+   if moving_left: desired -= right * max_speed * 0.7
+   if moving_right: desired += right * max_speed * 0.7
+
+   NOTE: Backward is 50% speed, strafe is 70% speed
+
+2. CALCULATE ACCELERATION (lines 31-46):
+   if player wants to move:
+       velocity_diff = desired_velocity - current_velocity
+       acceleration = normalize(diff) * acceleration_rate
+
+       Accelerates TOWARD desired velocity smoothly
+
+   else (no input):
+       acceleration = -normalize(velocity) * deceleration_rate
+
+       Decelerates to stop (no instant stop!)
+
+3. UPDATE VELOCITY (line 49):
+   velocity += acceleration * delta_time
+
+   Euler integration of acceleration
+
+4. CLAMP TO MAX SPEED (lines 52-55):
+   if length(velocity) > max_speed:
+       velocity = normalize(velocity) * max_speed
+
+   Prevents exceeding speed limit
+
+5. UPDATE POSITION (line 58):
+   position += velocity * delta_time
+
+   FINAL POSITION UPDATE - ship moves through world
+
+6. UPDATE CHILDREN (line 61):
+   SceneNode::Update(delta_time)
+
+   Recursively updates all child nodes
+   Camera moves with ship automatically
+
+CONNECTION TO ENVIRONMENT:
+--------------------------
+
+1. SCENE GRAPH ROOT:
+   Ship is child of g_root
+   Ship is PARENT of:
+   - Camera (follows ship)
+   - Ship body parts (body, nose, wings, engines)
+
+   When ship moves, ALL children move with it!
+
+2. WORLD SPACE MOVEMENT:
+   Ship moves in WORLD space
+   Direction calculated from LOCAL orientation
+   This creates smooth, realistic space flight
+
+3. PHYSICS SIMULATION:
+   Ship has MOMENTUM
+   Can't stop instantly (deceleration takes time)
+   Can't turn instantly (maintains velocity direction)
+   Feels like real spacecraft physics
+
+4. CAMERA INTEGRATION (main.cpp:324):
+   g_camera->UpdateCameraPosition(g_ship)
+
+   Camera updates based on ship position/orientation
+   First-person: camera AT ship position
+   Third-person: camera BEHIND ship
+
+5. WEAPON FIRING:
+   Lasers/missiles fired from ship position
+   Use ship orientation for direction
+   fire_pos = ship_pos + ship_forward * 2.0
+
+RENDERING:
+----------
+Ship is composite object made of parts:
+- Ship body: Blue cube (1.0, 0.8, 2.5)
+- Ship nose: Bright blue cube (0.7, 0.7, 0.6) at front
+- Left wing: Blue-gray cube (2.0, 0.2, 1.5)
+- Right wing: Blue-gray cube (2.0, 0.2, 1.5)
+- Left engine: Orange cube (0.4, 0.4, 0.4) at rear
+- Right engine: Orange cube (0.4, 0.4, 0.4) at rear
+
+All parts are CHILDREN of ship node
+All parts move/rotate with ship automatically
+
+================================================================================
+6. ASTEROID TEXTURES AND RENDERING
+================================================================================
+
+IMPORTANT: This game does NOT use image textures!
+Instead, it uses PROCEDURAL VERTEX COLORING.
+
+FILE LOCATIONS:
+--------------
+Asteroid class: include/asteroid.h, src/asteroid.cpp
+Geometry generation: include/geometry.h, src/geometry.cpp
+Creation: main.cpp (lines 444-457)
+
+ASTEROID STRUCTURE:
+-------------------
+Each asteroid is:
+- Sphere geometry (CreateSphere function)
+- Radius: 1.0 (scaled to 1.5 in scene)
+- Resolution: 12 latitudes x 24 longitudes
+- Color: Calculated using HSV color space
+
+COLOR GENERATION (main.cpp:444-457):
+------------------------------------
+for i = 0 to 14 (15 asteroids total):
+    1. Calculate position in circle:
+       angle = (i / 15) * 2π
+       distance = 20 + (i mod 3) * 15
+       position = (cos(angle)*distance, random_y, sin(angle)*distance)
+
+    2. Calculate color using HSV:
+       hue = (i / 15) * 360 degrees
+       saturation = 0.8
+       value = 0.9
+       color = HSVtoRGB(hue, sat, val)
+
+    3. Create sphere with color:
+       asteroid->model = CreateSphere(1.0, 12, 24, color)
+
+HSV TO RGB CONVERSION (geometry.cpp:7-19):
+------------------------------------------
+HSVtoRGB(h, s, v) converts Hue-Saturation-Value to Red-Green-Blue:
+- Hue 0-60: Red to Yellow
+- Hue 60-120: Yellow to Green
+- Hue 120-180: Green to Cyan
+- Hue 180-240: Cyan to Blue
+- Hue 240-300: Blue to Magenta
+- Hue 300-360: Magenta to Red
+
+Result: Asteroids form RAINBOW around player
+- Asteroid 0: Red
+- Asteroid 5: Cyan
+- Asteroid 10: Blue-violet
+- Asteroid 14: Red-orange
+
+SPHERE GENERATION (geometry.cpp:85-153):
+----------------------------------------
+CreateSphere(radius, latitudes, longitudes, color):
+
+1. Calculate vertices:
+   for each latitude (top to bottom):
+       for each longitude (around):
+           theta = π * lat / latitudes
+           phi = 2π * lon / longitudes
+
+           x = radius * sin(theta) * cos(phi)
+           y = radius * cos(theta)
+           z = radius * sin(theta) * sin(phi)
+
+           Store: [x, y, z, normal_x, normal_y, normal_z, R, G, B]
+
+2. Generate triangle faces:
+   for each quad on sphere:
+       Create 2 triangles
+
+3. Upload to GPU:
+   Create VBO (vertex buffer) with position + normal + color
+   Create EBO (element buffer) with triangle indices
+
+VERTEX DATA FORMAT:
+-------------------
+Each vertex has 9 floats:
+- Position: vec3 (x, y, z)
+- Normal: vec3 (nx, ny, nz) - for lighting
+- Color: vec3 (r, g, b) - BAKED into geometry
+
+COLOR IS NOT A TEXTURE - it's vertex attribute data!
+
+RENDERING WITH LIGHTING (main.cpp:76-120):
+------------------------------------------
+Vertex Shader:
+- Transforms vertex position to screen space
+- Passes color to fragment shader
+- Calculates normal for lighting
+
+Fragment Shader:
+- Light position: (0, 100, 100)
+- Calculates diffuse lighting: max(dot(normal, light_dir), 0)
+- Ambient: 40% of color
+- Diffuse: 60% of color
+- Final color = ambient + diffuse
+
+This creates 3D shading on colored asteroids
+
+ASTEROID ANIMATION (main.cpp:368-372):
+--------------------------------------
+In update loop:
+for each visible asteroid:
+    rotation = angleAxis(delta_time * 0.5, y_axis)
+    asteroid->orientation *= rotation
+
+Asteroids slowly spin around Y axis (0.5 rad/s)
+
+SUMMARY - CURRENT TEXTURE USAGE:
+---------------------------------
+- NO image textures (.png, .jpg, etc.)
+- NO UV mapping
+- NO texture samplers
+
+USES INSTEAD:
+- Vertex colors (RGB values per vertex)
+- HSV color generation for variety
+- Phong lighting for 3D appearance
+- Procedural color calculation
+
+Each asteroid is a DIFFERENT COLOR but same geometry
+Colors span the rainbow spectrum for visual variety
+
+================================================================================
+7. COLLISION DETECTION
+================================================================================
+
+LASER-ASTEROID COLLISION (asteroid.cpp:9-23):
+---------------------------------------------
+CheckRayIntersection(ray_origin, ray_direction):
+- Uses ray-sphere intersection formula
+- Ray: origin + t * direction
+- Sphere: center + radius
+
+Algorithm:
+1. oc = ray_origin - sphere_center
+2. a = dot(direction, direction)
+3. b = 2 * dot(oc, direction)
+4. c = dot(oc, oc) - radius²
+5. discriminant = b² - 4ac
+6. if discriminant >= 0: HIT, else MISS
+
+MISSILE-ASTEROID COLLISION (asteroid.cpp:26-30):
+------------------------------------------------
+CheckMissileIntersection(missile_pos, missile_radius):
+- Sphere-sphere intersection
+- distance = length(asteroid_pos - missile_pos)
+- if distance < (asteroid_radius + missile_radius): HIT
+
+SHIP-ASTEROID COLLISION (main.cpp:374-380):
+-------------------------------------------
+Same as missile collision:
+- Ship treated as sphere (radius 1.5)
+- Uses CheckMissileIntersection
+- On hit: damage ship, remove asteroid
+
+================================================================================
+8. GAME LOOP AND UPDATE CYCLE
+================================================================================
+
+MAIN LOOP (main.cpp:689-763):
+-----------------------------
+
+1. Calculate Delta Time:
+   current_time = glfwGetTime()
+   delta_time = current_time - last_time
+
+2. Clear Screen:
+   glClear(COLOR_BUFFER | DEPTH_BUFFER)
+
+3. Update Game:
+   UpdateGame(delta_time)
+   - Update ship physics
+   - Update camera
+   - Update particles
+   - Update lasers + check collisions
+   - Update missiles + check collisions
+   - Update asteroids + check ship collision
+
+4. Render Scene:
+   - Set shader uniforms (view, projection matrices)
+   - Render starfield
+   - Render scene graph (g_root->Draw())
+   - Render particles
+   - Render UI/HUD
+
+5. Swap Buffers & Poll Events:
+   glfwSwapBuffers(window)
+   glfwPollEvents()
+
+UPDATE ORDER (main.cpp:317-390):
+--------------------------------
+1. Ship->Update(delta_time)
+   - Physics simulation
+   - Position update
+   - Children update automatically
+
+2. Camera->UpdateCameraPosition(ship)
+   - Follow ship
+
+3. Particles->Update(time)
+   - Particle effects
+
+4. For each active Laser:
+   - Laser->Update(delta_time)
+   - Check asteroid collisions
+   - Handle hits
+
+5. For each active Missile:
+   - Missile->Update(delta_time)
+   - Check asteroid collisions
+   - Handle hits
+
+6. For each visible Asteroid:
+   - Rotate slowly
+   - Check ship collision
+   - Handle damage
+
+This ensures everything updates in correct order!
+
+================================================================================
+END OF DOCUMENTATION
+================================================================================
+
+This document covers the technical implementation of Asteroid Patrol,
+focusing on how Laser, Missile, and Movement systems connect to the
+environment through the scene graph architecture, and how asteroids use
+procedural vertex coloring instead of traditional textures.
+
+For questions, contact the development team:
+Sheshank, Prajuvin, Balaji
