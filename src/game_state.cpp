@@ -17,7 +17,7 @@ GameManager::GameManager() {
     // Initialize win/lose tracking
     asteroids_destroyed = 0;
     asteroids_required = 10;
-    max_countdown_time = 30.0f;
+    max_countdown_time = 90.0f;  // Changed from 30s to 90s (1 min 30 sec)
     countdown_timer = max_countdown_time;
     game_won = false;
 }
@@ -68,6 +68,11 @@ void GameManager::GameWon() {
         game_won = true;
         std::cout << "VICTORY! You destroyed " << asteroids_destroyed << " asteroids! Final Score: " << score << std::endl;
     }
+}
+
+void GameManager::ReturnToMenu() {
+    current_state = GameState::MENU;
+    std::cout << "Returning to main menu" << std::endl;
 }
 
 void GameManager::AddScore(int points) {

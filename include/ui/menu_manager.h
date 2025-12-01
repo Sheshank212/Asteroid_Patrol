@@ -52,6 +52,7 @@ public:
     void SetQuitGameCallback(std::function<void()> callback) { quit_game_callback_ = callback; }
     void SetResumeGameCallback(std::function<void()> callback) { resume_game_callback_ = callback; }
     void SetRestartGameCallback(std::function<void()> callback) { restart_game_callback_ = callback; }
+    void SetMainMenuCallback(std::function<void()> callback) { main_menu_callback_ = callback; }
 
     // Get text renderer
     TextRenderer* GetTextRenderer() { return text_renderer_.get(); }
@@ -83,6 +84,7 @@ private:
     std::function<void()> quit_game_callback_;
     std::function<void()> resume_game_callback_;
     std::function<void()> restart_game_callback_;
+    std::function<void()> main_menu_callback_;
 
     // Game over data
     int game_over_score_;

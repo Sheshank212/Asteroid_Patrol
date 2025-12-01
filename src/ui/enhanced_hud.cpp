@@ -34,6 +34,7 @@ EnhancedHUD::EnhancedHUD(int window_width, int window_height)
       text_renderer_(nullptr), health_(100), max_health_(100),
       score_(0), wave_(1), combo_multiplier_(1),
       laser_ammo_(999), missile_ammo_(999), game_time_(0.0f),
+      asteroids_remaining_(10),
       damage_flash_timer_(0.0f), low_health_pulse_(0.0f),
       bar_VAO_(0), bar_VBO_(0), bar_shader_program_(0) {
 }
@@ -129,6 +130,7 @@ void EnhancedHUD::Render() {
     RenderAmmo();
     RenderComboMultiplier();
     RenderGameTime();
+    RenderAsteroidsRemaining();
     RenderCrosshair();
     RenderScorePopups();
     RenderDamageFlash();
@@ -256,6 +258,29 @@ void EnhancedHUD::RenderGameTime() {
 
     float scale = (game_time_ <= 5.0f) ? 1.0f : 0.8f;  // Larger text when critical
     text_renderer_->RenderText(ss.str(), x, y, scale, time_color);
+}
+
+void EnhancedHUD::RenderAsteroidsRemaining() {
+    // Display asteroid counter in top-right corner, below score
+    float x = window_width_ - 300.0f;
+    float y = window_height_ - 70.0f;  // Below the score
+
+    std::stringstream ss;
+    ss << "ASTEROIDS: " << asteroids_remaining_;
+
+    // Color based on remaining asteroids
+    glm::vec3 counter_color;
+    if (asteroids_remaining_ > 5) {
+        counter_color = glm::vec3(0.0f, 1.0f, 0.5f);  // Green-cyan when many left
+    } else if (asteroids_remaining_ > 2) {
+        counter_color = glm::vec3(1.0f, 1.0f, 0.0f);  // Yellow when getting close
+    } else {
+        // Red-orange with pulse effect when almost done
+        float pulse = (std::sin(game_time_ * 5.0f) + 1.0f) * 0.5f;
+        counter_color = glm::vec3(1.0f, 0.5f + pulse * 0.5f, 0.0f);
+    }
+
+    text_renderer_->RenderText(ss.str(), x, y, 0.9f, counter_color);
 }
 
 void EnhancedHUD::RenderCrosshair() {

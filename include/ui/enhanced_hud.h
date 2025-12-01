@@ -31,6 +31,7 @@ public:
     void SetLaserAmmo(int ammo) { laser_ammo_ = ammo; }
     void SetMissileAmmo(int ammo) { missile_ammo_ = ammo; }
     void SetGameTime(float time) { game_time_ = time; }
+    void SetAsteroidsRemaining(int remaining) { asteroids_remaining_ = remaining; }
 
     // Render the HUD
     void Render();
@@ -57,6 +58,7 @@ private:
     int laser_ammo_;
     int missile_ammo_;
     float game_time_;
+    int asteroids_remaining_;
 
     // Visual effects
     float damage_flash_timer_;
@@ -78,6 +80,7 @@ private:
     void RenderAmmo();
     void RenderComboMultiplier();
     void RenderGameTime();
+    void RenderAsteroidsRemaining();
     void RenderCrosshair();
     void RenderScorePopups();
     void RenderDamageFlash();

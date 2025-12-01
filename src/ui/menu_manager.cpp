@@ -202,6 +202,7 @@ void MenuManager::CreateGameOverButtons() {
     // Main Menu Button
     auto menu_btn = std::make_shared<Button>("MAIN MENU", center_x, start_y - button_spacing, 200, 50);
     menu_btn->SetCallback([this]() {
+        if (main_menu_callback_) main_menu_callback_();
         current_menu_ = MenuState::MAIN_MENU;
     });
     game_over_buttons_.push_back(menu_btn);

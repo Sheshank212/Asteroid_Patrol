@@ -196,9 +196,18 @@ void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
 
     // Game over state - restart
     if (g_game_manager->current_state == GameState::GAME_OVER && key == GLFW_KEY_R && action == GLFW_PRESS) {
+        // Clear asteroids
         g_asteroids.clear();
+
+        // Clear laser and missile vectors (g_root will delete them as children)
+        g_lasers.clear();
+        g_missiles.clear();
+
+        // Delete and reinitialize scene
         delete g_root;
         InitializeScene();
+
+        // Reset game state
         g_game_manager->StartGame();
         return;
     }
@@ -813,11 +822,24 @@ int main(void) {
         });
 
         g_menu_manager->SetRestartGameCallback([&]() {
+            // Clear asteroids
             g_asteroids.clear();
+
+            // Clear laser and missile vectors (g_root will delete them as children)
+            g_lasers.clear();
+            g_missiles.clear();
+
+            // Delete and reinitialize scene
             delete g_root;
             InitializeScene();
+
+            // Reset game state
             g_game_manager->StartGame();
             g_menu_manager->SetCurrentMenu(MenuState::NONE);
+        });
+
+        g_menu_manager->SetMainMenuCallback([&]() {
+            g_game_manager->ReturnToMenu();
         });
 
         // Set initial menu state
@@ -912,6 +934,7 @@ int main(void) {
                         g_enhanced_hud->SetGameTime(g_game_manager->countdown_timer);  // Display countdown timer
                         g_enhanced_hud->SetLaserAmmo(g_game_manager->laser_ammo);
                         g_enhanced_hud->SetMissileAmmo(g_game_manager->missile_ammo);
+                        g_enhanced_hud->SetAsteroidsRemaining(g_game_manager->asteroids_required - g_game_manager->asteroids_destroyed);
                         g_enhanced_hud->Render();
                     }
                     break;

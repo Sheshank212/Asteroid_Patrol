@@ -37,6 +37,7 @@ public:
     void ResumeGame();
     void GameOver();
     void GameWon();
+    void ReturnToMenu();
     void AddScore(int points);
     void TakeDamage(int damage);
     bool IsPlaying() const;
