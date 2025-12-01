@@ -190,26 +190,28 @@ void EnhancedHUD::RenderWaveInfo() {
 void EnhancedHUD::RenderAmmo() {
     float x = 20.0f;
     float y = window_height_ - 100.0f;
+    float bar_width = 150.0f;
+    float bar_height = 15.0f;
 
-    // Laser ammo
+    // Laser ammo with bar
     std::stringstream ss1;
-    ss1 << "LASER: ";
-    if (laser_ammo_ < 999) {
-        ss1 << laser_ammo_;
-    } else {
-        ss1 << "∞";
-    }
+    ss1 << "LASER: " << laser_ammo_ << "/10";
     text_renderer_->RenderText(ss1.str(), x, y, 0.7f, glm::vec3(0.0f, 1.0f, 1.0f));
 
-    // Missile ammo
+    // Render laser ammo bar
+    float laser_percent = std::max(0.0f, std::min(1.0f, static_cast<float>(laser_ammo_) / 10.0f));
+    RenderBar(x, y - 25.0f, bar_width, bar_height, 1.0f, glm::vec3(0.2f, 0.2f, 0.2f)); // Background
+    RenderBar(x, y - 25.0f, bar_width, bar_height, laser_percent, glm::vec3(0.0f, 0.8f, 1.0f)); // Fill
+
+    // Missile ammo with bar
     std::stringstream ss2;
-    ss2 << "MISSILE: ";
-    if (missile_ammo_ < 999) {
-        ss2 << missile_ammo_;
-    } else {
-        ss2 << "∞";
-    }
-    text_renderer_->RenderText(ss2.str(), x, y - 30.0f, 0.7f, glm::vec3(1.0f, 0.5f, 0.0f));
+    ss2 << "MISSILE: " << missile_ammo_ << "/3";
+    text_renderer_->RenderText(ss2.str(), x, y - 55.0f, 0.7f, glm::vec3(1.0f, 0.5f, 0.0f));
+
+    // Render missile ammo bar
+    float missile_percent = std::max(0.0f, std::min(1.0f, static_cast<float>(missile_ammo_) / 3.0f));
+    RenderBar(x, y - 80.0f, bar_width, bar_height, 1.0f, glm::vec3(0.2f, 0.2f, 0.2f)); // Background
+    RenderBar(x, y - 80.0f, bar_width, bar_height, missile_percent, glm::vec3(1.0f, 0.6f, 0.0f)); // Fill
 }
 
 void EnhancedHUD::RenderComboMultiplier() {
@@ -229,16 +231,31 @@ void EnhancedHUD::RenderComboMultiplier() {
 }
 
 void EnhancedHUD::RenderGameTime() {
+    // Display countdown timer in bottom-right corner
     float x = window_width_ - 200.0f;
-    float y = 30.0f;
+    float y = 60.0f;  // Bottom-right position
 
     int minutes = static_cast<int>(game_time_) / 60;
     int seconds = static_cast<int>(game_time_) % 60;
 
+    // Color based on remaining time
+    glm::vec3 time_color;
+    if (game_time_ > 15.0f) {
+        time_color = glm::vec3(0.0f, 1.0f, 0.0f);  // Green when plenty of time
+    } else if (game_time_ > 5.0f) {
+        time_color = glm::vec3(1.0f, 1.0f, 0.0f);  // Yellow when running low
+    } else {
+        // Red with pulse effect when critical
+        float pulse = (std::sin(game_time_ * 8.0f) + 1.0f) * 0.5f;
+        time_color = glm::vec3(1.0f, pulse * 0.3f, 0.0f);
+    }
+
     std::stringstream ss;
     ss << "TIME: " << std::setfill('0') << std::setw(2) << minutes
        << ":" << std::setfill('0') << std::setw(2) << seconds;
-    text_renderer_->RenderText(ss.str(), x, y, 0.7f, glm::vec3(0.7f, 0.7f, 0.7f));
+
+    float scale = (game_time_ <= 5.0f) ? 1.0f : 0.8f;  // Larger text when critical
+    text_renderer_->RenderText(ss.str(), x, y, scale, time_color);
 }
 
 void EnhancedHUD::RenderCrosshair() {

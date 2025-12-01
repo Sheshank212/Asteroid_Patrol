@@ -63,7 +63,7 @@ MenuManager::MenuManager(int window_width, int window_height)
     : window_width_(window_width), window_height_(window_height),
       current_menu_(MenuState::MAIN_MENU),
       text_shader_program_(0), ui_shader_program_(0),
-      game_over_score_(0), game_over_wave_(0) {
+      game_over_score_(0), game_over_wave_(0), game_won_(false) {
 }
 
 MenuManager::~MenuManager() {
@@ -357,25 +357,38 @@ void MenuManager::RenderPauseMenu() {
 }
 
 void MenuManager::RenderGameOverScreen() {
-    // Render game over title
-    text_renderer_->RenderText("GAME OVER",
-                               window_width_ / 2.0f - 200.0f,
-                               window_height_ - 150.0f,
-                               2.5f,
-                               glm::vec3(1.0f, 0.0f, 0.0f)); // Red
+    // Render title based on win/lose status
+    if (game_won_) {
+        text_renderer_->RenderText("VICTORY!",
+                                   window_width_ / 2.0f - 180.0f,
+                                   window_height_ - 150.0f,
+                                   2.5f,
+                                   glm::vec3(0.0f, 1.0f, 0.0f)); // Green
 
-    // Render score and wave
+        text_renderer_->RenderText("Mission Accomplished!",
+                                   window_width_ / 2.0f - 250.0f,
+                                   window_height_ - 200.0f,
+                                   1.2f,
+                                   glm::vec3(1.0f, 1.0f, 0.0f)); // Yellow
+    } else {
+        text_renderer_->RenderText("GAME OVER",
+                                   window_width_ / 2.0f - 200.0f,
+                                   window_height_ - 150.0f,
+                                   2.5f,
+                                   glm::vec3(1.0f, 0.0f, 0.0f)); // Red
+
+        text_renderer_->RenderText("Mission Failed",
+                                   window_width_ / 2.0f - 180.0f,
+                                   window_height_ - 200.0f,
+                                   1.2f,
+                                   glm::vec3(0.8f, 0.0f, 0.0f)); // Dark Red
+    }
+
+    // Render score
     std::string score_text = "Final Score: " + std::to_string(game_over_score_);
     text_renderer_->RenderText(score_text,
                                window_width_ / 2.0f - 150.0f,
                                window_height_ / 2.0f + 50.0f,
-                               1.5f,
-                               glm::vec3(1.0f, 1.0f, 1.0f));
-
-    std::string wave_text = "Wave Reached: " + std::to_string(game_over_wave_);
-    text_renderer_->RenderText(wave_text,
-                               window_width_ / 2.0f - 150.0f,
-                               window_height_ / 2.0f,
                                1.5f,
                                glm::vec3(1.0f, 1.0f, 1.0f));
 

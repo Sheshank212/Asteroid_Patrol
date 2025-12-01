@@ -627,3 +627,33 @@ procedural vertex coloring instead of traditional textures.
 
 For questions, contact the development team:
 Sheshank, Prajuvin, Balaji
+
+================================================================================
+DECEMBER 1, 2025 UPDATE - AMMO SYSTEM & WIN/LOSE CONDITIONS
+================================================================================
+
+1. GAME STATE ENHANCEMENTS
+  New variables: laser_ammo (10), missile_ammo (3), asteroids_destroyed, countdown_timer (30s)
+  New methods: UseLaserAmmo(), UseMissileAmmo(), UpdateTimer(), CheckWinCondition()
+
+2. WIN/LOSE CONDITIONS
+  WIN: asteroids_destroyed >= 10 AND countdown_timer > 0
+  LOSE: timer <= 0 OR (laser_ammo <= 0 AND missile_ammo <= 0) OR health <= 0
+
+3. HUD ENHANCEMENTS
+  Ammo bars: Top-left with visual fill percentage
+  Countdown timer: Bottom-right with color coding (green/yellow/red)
+
+4. SCORING CHANGES
+  Laser: 100 -> 200 points (rewards accuracy with limited ammo)
+  Missile: 200 -> 100 points (balanced for heat-seeking capability)
+
+5. FILES MODIFIED
+  - include/game_state.h & src/game_state.cpp (ammo system, timer, conditions)
+  - main.cpp (weapon firing, game loop updates)
+  - src/ui/enhanced_hud.cpp (ammo bars, countdown timer)
+  - include/ui/menu_manager.h & src/ui/menu_manager.cpp (victory/defeat screens)
+
+See changes_summary.md and enhancement_documentation.md for full details.
+
+================================================================================

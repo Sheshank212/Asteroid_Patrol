@@ -1325,3 +1325,63 @@ VARIATION:
 ---
 
 **END OF DOCUMENTATION**
+
+---
+
+# DECEMBER 1, 2025 UPDATE: AMMO SYSTEM & WIN/LOSE CONDITIONS
+
+## Update Overview
+This update transforms Asteroid Patrol from an endless survival game into a mission-based challenge with:
+- Limited ammunition (Laser: 10, Missile: 3)
+- 30-second countdown timer  
+- Win condition: Destroy 10 asteroids
+- Multiple lose conditions
+- Rebalanced scoring (Laser: 200pts, Missile: 100pts)
+- Enhanced UI with ammo bars and color-coded timer
+
+## Implementation Details
+
+### 1. Ammunition System (include/game_state.h, lines 22-25)
+- Added laser_ammo, missile_ammo tracking
+- UseLaserAmmo() and UseMissileAmmo() methods return bool
+- Integrated into weapon firing checks (main.cpp:270, 318)
+- Visual bars in top-left corner with fill percentage
+
+### 2. Countdown Timer (src/game_state.cpp, lines 116-123)
+- 30-second mission timer
+- UpdateTimer() decrements during PLAYING state
+- Display in bottom-right with color coding:
+  * Green: >15s  
+  * Yellow: 5-15s
+  * Red (pulsing): <5s
+
+### 3. Win/Lose Conditions (src/game_state.cpp, lines 125-135)
+WIN: asteroids_destroyed >= 10 AND timer > 0
+LOSE: timer <= 0 OR (laser_ammo <= 0 AND missile_ammo <= 0) OR health <= 0
+
+### 4. Victory/Defeat Screens (src/ui/menu_manager.cpp, lines 361-399)
+- Victory: Green "VICTORY!" + "Mission Accomplished!"
+- Defeat: Red "GAME OVER" + "Mission Failed"
+- Controlled by game_won boolean
+
+### 5. Scoring Rebalance
+- Laser: 100 → 200 points (rewards accuracy with limited ammo)
+- Missile: 200 → 100 points (balanced for easier targeting)
+
+## Modified Files
+1. include/game_state.h - 9 variables, 6 methods added
+2. src/game_state.cpp - Ammo, timer, win/lose logic
+3. main.cpp - Weapon firing, game loop, HUD updates
+4. src/ui/enhanced_hud.cpp - Visual bars, timer display
+5. include/ui/menu_manager.h - Win status parameter
+6. src/ui/menu_manager.cpp - Win/lose screen rendering
+
+## Technical Notes
+- Frame-rate independent (delta_time based)
+- O(1) ammo checks
+- State machine pattern maintained
+- Observer pattern for UI updates
+
+**Total changes:** ~160 lines across 7 files
+
+---

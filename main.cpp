@@ -251,7 +251,7 @@ void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
     if (key == GLFW_KEY_A) g_ship->moving_left = (action != GLFW_RELEASE);
     if (key == GLFW_KEY_D) g_ship->moving_right = (action != GLFW_RELEASE);
 
-    // CHANGE START - Fire laser with cooldown check
+    // CHANGE START - Fire laser with cooldown and ammo check
     if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
         // Get or create laser instance
         Laser* laser = nullptr;
@@ -266,8 +266,8 @@ void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
             g_root->AddChild(laser);
         }
 
-        // Check cooldown before firing
-        if (laser->CanFire()) {
+        // Check cooldown and ammo before firing
+        if (laser->CanFire() && g_game_manager->UseLaserAmmo()) {
             glm::vec3 fire_pos = g_ship->position + g_ship->GetForward() * 2.0f;
             laser->Fire(fire_pos, g_ship->orientation);
 
@@ -304,31 +304,35 @@ void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
                 hit_asteroid->hit = true;
                 hit_asteroid->visible = false;
                 laser->beam_end = ray_origin + ray_direction * closest_hit;
-                g_game_manager->AddScore(100);
+                g_game_manager->AddScore(200);  // Laser kills now worth 200 points
+                g_game_manager->IncrementAsteroidsDestroyed();
                 g_particle_system->SpawnExplosion(hit_asteroid->position, glm::vec3(1.0f, 0.5f, 0.0f));
             }
         }
     }
     // CHANGE END
 
-    // CHANGE START - Fire missile with target acquisition
+    // CHANGE START - Fire missile with target acquisition and ammo check
     if (key == GLFW_KEY_M && action == GLFW_PRESS) {
-        Missile* missile = nullptr;
-        for (auto m : g_missiles) {
-            if (!m->active) {
-                missile = m;
-                break;
+        // Check ammo before attempting to fire
+        if (g_game_manager->UseMissileAmmo()) {
+            Missile* missile = nullptr;
+            for (auto m : g_missiles) {
+                if (!m->active) {
+                    missile = m;
+                    break;
+                }
             }
-        }
-        if (!missile) {
-            missile = new Missile();
-            missile->model = CreateCylinder(0.5f, 1.0f, 8, glm::vec3(1.0f, 1.0f, 0.0f));
-            g_missiles.push_back(missile);
-            g_root->AddChild(missile);
-        }
+            if (!missile) {
+                missile = new Missile();
+                missile->model = CreateCylinder(0.5f, 1.0f, 8, glm::vec3(1.0f, 1.0f, 0.0f));
+                g_missiles.push_back(missile);
+                g_root->AddChild(missile);
+            }
 
-        glm::vec3 fire_pos = g_ship->position + g_ship->GetForward() * 2.0f;
-        missile->Fire(fire_pos, g_ship->orientation, &g_asteroids);  // Pass asteroid list for targeting
+            glm::vec3 fire_pos = g_ship->position + g_ship->GetForward() * 2.0f;
+            missile->Fire(fire_pos, g_ship->orientation, &g_asteroids);  // Pass asteroid list for targeting
+        }
     }
     // CHANGE END
 
@@ -364,6 +368,18 @@ void UpdateGame(float delta_time) {
     }
 
     g_game_manager->game_time += delta_time;
+    g_game_manager->UpdateTimer(delta_time);  // Update countdown timer
+
+    // Check win/lose conditions
+    if (g_game_manager->CheckWinCondition()) {
+        g_game_manager->GameWon();
+        return;
+    }
+    if (g_game_manager->CheckLoseCondition()) {
+        g_game_manager->GameOver();
+        return;
+    }
+
     g_ship->Update(delta_time);
     g_camera->UpdateCameraPosition(g_ship);
     g_particle_system->Update(static_cast<float>(glfwGetTime()));
@@ -388,7 +404,8 @@ void UpdateGame(float delta_time) {
                         asteroid->visible = false;
                         missile->active = false;
                         missile->visible = false;
-                        g_game_manager->AddScore(200);  // Missiles worth more (200 vs 100)
+                        g_game_manager->AddScore(100);  // Missiles now worth 100 points
+                        g_game_manager->IncrementAsteroidsDestroyed();
                         g_particle_system->SpawnExplosion(asteroid->position, glm::vec3(1.0f, 0.7f, 0.0f));
                         break;
                     }
@@ -892,7 +909,9 @@ int main(void) {
                         g_enhanced_hud->SetMaxHealth(g_game_manager->max_health);
                         g_enhanced_hud->SetScore(g_game_manager->score);
                         g_enhanced_hud->SetWave(1);  // Clean version doesn't have wave system
-                        g_enhanced_hud->SetGameTime(g_game_manager->game_time);
+                        g_enhanced_hud->SetGameTime(g_game_manager->countdown_timer);  // Display countdown timer
+                        g_enhanced_hud->SetLaserAmmo(g_game_manager->laser_ammo);
+                        g_enhanced_hud->SetMissileAmmo(g_game_manager->missile_ammo);
                         g_enhanced_hud->Render();
                     }
                     break;
@@ -907,7 +926,7 @@ int main(void) {
                 case GameState::GAME_OVER:
                     {
                         if (g_menu_manager) {
-                            g_menu_manager->SetGameOverScore(g_game_manager->score, 1);
+                            g_menu_manager->SetGameOverScore(g_game_manager->score, 1, g_game_manager->game_won);
                             g_menu_manager->SetCurrentMenu(MenuState::GAME_OVER);
                             g_menu_manager->Render();
                         }

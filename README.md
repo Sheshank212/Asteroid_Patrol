@@ -185,13 +185,52 @@ The game uses a hierarchical scene graph where each object (ship, asteroids, wea
 - ✅ Particle effects for explosions
 - ✅ Starfield background
 
+## Update History
+
+### December 1, 2025 - Ammo System & Mission-Based Gameplay
+
+**Major Changes:**
+- ✅ **Limited Ammunition System**
+  - Laser: 10 shots per game
+  - Missile: 3 shots per game
+  - Visual ammo bars in top-left corner
+
+- ✅ **30-Second Countdown Timer**
+  - Bottom-right display with color coding:
+    - Green: > 15 seconds remaining
+    - Yellow: 5-15 seconds remaining
+    - Red (pulsing): < 5 seconds remaining
+
+- ✅ **Mission-Based Win/Lose Conditions**
+  - Win: Destroy 10 asteroids within 30 seconds
+  - Lose: Timer expires OR both ammo types depleted OR health reaches 0
+  - Distinct victory/defeat screens
+
+- ✅ **Scoring Rebalance**
+  - Laser kills: 100 → 200 points (rewards accuracy)
+  - Missile kills: 200 → 100 points (balanced for tracking)
+
+**Gameplay Impact:**
+- Transformed from endless survival to strategic mission-based challenge
+- Resource management (limited ammo)
+- Time pressure (30-second limit)
+- Clear victory objective (10 asteroids)
+
+**See Documentation:**
+- `changes_summary.md` - Quick reference of all changes
+- `enhancement_documentation.md` - Detailed technical documentation
+- `Line_by_line_changes.md` - Exact code changes with line numbers
+
+---
+
 ## Future Enhancements (Optional)
 
-- [ ] Sound effects
-- [ ] Difficulty progression
-- [ ] Power-ups
-- [ ] Persistent high scores
+- [ ] Sound effects and music
+- [ ] Difficulty levels (Easy/Normal/Hard)
+- [ ] Power-ups (ammo refill, time extension)
+- [ ] Persistent high scores with leaderboard
 - [ ] More weapon types
+- [ ] Multiple waves/levels
 
 ## Team Members
 

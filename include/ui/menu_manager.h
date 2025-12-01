@@ -56,8 +56,12 @@ public:
     // Get text renderer
     TextRenderer* GetTextRenderer() { return text_renderer_.get(); }
 
-    // Set game over score
-    void SetGameOverScore(int score, int wave) { game_over_score_ = score; game_over_wave_ = wave; }
+    // Set game over score and win status
+    void SetGameOverScore(int score, int wave, bool won = false) {
+        game_over_score_ = score;
+        game_over_wave_ = wave;
+        game_won_ = won;
+    }
 
 private:
     int window_width_, window_height_;
@@ -83,6 +87,7 @@ private:
     // Game over data
     int game_over_score_;
     int game_over_wave_;
+    bool game_won_;
 
     // Helper functions
     void CreateMainMenuButtons();
